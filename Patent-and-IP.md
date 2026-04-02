@@ -61,6 +61,6 @@ Nine governance theorems have been formally verified in Lean 4 via the Goedel-Pr
 - Multi-layer veto properties
 - Additional properties covering fairness and manipulation resistance
 
-The Lean 4 proof source code is not part of this repository. Theorem statements and proof sketches are published in the DAWO26 conference paper.
+The Lean 4 proof source code is not part of this repository.
 
 When a GRDL rule cites `formal_proof: "lean4:MLSC.DSIC_theorem"`, this indicates that the rule's logical structure corresponds to a formally verified governance property. The Lean 4 bridge (enterprise module, future release) will provide runtime verification that the rule's conditions correctly implement the proven theorem.
