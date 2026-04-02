@@ -1,4 +1,3 @@
-Welcome to the grdl wiki!
 # GRDL — Governance Rule Definition Language
 
 GRDL is a deterministic governance policy engine for autonomous AI agents. It compiles structured YAML rules into two enforcement layers: NVIDIA OpenShell infrastructure policies and a runtime sidecar that evaluates agent decisions in sub-microsecond latency.
