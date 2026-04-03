@@ -1,74 +1,46 @@
 # CLI Reference
 
-The `prahari` binary provides four commands.
+## prahari compile
+
+Compiles a GRDL ruleset into enforcement config for the specified backend.
+
+```bash
+prahari compile <ruleset.grdl.yaml> [--backend openshell|docker|standalone] [--output-dir <dir>]
+```
+
+Default backend: `openshell`. Default output: `./compiled/`.
+
+Produces two files:
+- `<backend>-policy.yaml` — infrastructure config for the selected backend
+- `cfais-runtime.yaml` — CFAIS sidecar config (identical across backends)
 
 ## prahari validate
-
-Validates a GRDL ruleset file for syntax and structural correctness.
 
 ```bash
 prahari validate <ruleset.grdl.yaml>
 ```
 
-Checks: valid YAML, required fields present, known enum values for severity/enforcement/target, condition structure.
-
-Exit code 0 on success, 1 on failure with error description.
-
-## prahari compile
-
-Compiles a GRDL ruleset into OpenShell policy YAML and CFAIS runtime configuration.
-
-```bash
-prahari compile <ruleset.grdl.yaml> [--output-dir <dir>]
-```
-
-Default output directory: `./compiled/`
-
-Produces:
-- `openshell-policy.yaml` — OpenShell schema v1, merge into sandbox policy
-- `cfais-runtime.yaml` — CFAIS sidecar configuration
-
-Prints compilation statistics: total rules, static/dynamic/runtime split, laws covered, warnings.
+Checks syntax, required fields, enum values. Exit 0 on success, 1 on failure.
 
 ## prahari evaluate
-
-Evaluates a single action (JSON file) against a compiled ruleset. Useful for testing rules before deployment.
 
 ```bash
 prahari evaluate <ruleset.grdl.yaml> <action.json>
 ```
 
-The action JSON must contain:
-
-```json
-{
-  "action_id": "string",
-  "action_type": "string",
-  "agent_id": "string",
-  "payload": {},
-  "context": {}
-}
-```
-
-Output is JSON with verdict, rule ID, laws invoked, explanation, and evaluation time.
+Evaluates a single action. Uses standalone backend internally. Outputs JSON verdict.
 
 ## prahari serve
-
-Starts the CFAIS sidecar HTTP server.
 
 ```bash
 prahari serve <ruleset.grdl.yaml> [--addr :9700]
 ```
 
-Default address: `:9700`
-
-The server loads and compiles the ruleset on startup, then accepts evaluation requests via HTTP.
+Starts the CFAIS sidecar HTTP server. See [[Sidecar API Reference]] for endpoints.
 
 ## prahari version
 
-Prints the version string.
-
 ```bash
 prahari version
-# prahari 0.1.0
+# prahari 0.2.0
 ```

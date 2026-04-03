@@ -14,7 +14,8 @@
 
 **Architecture**
 - [[CFAIS Engine Architecture]]
-- [[OpenShell Integration]]
+- [[Backends]]
+- [[Agent Integration Guide]]
 - [[Sidecar API Reference]]
 - [[Design Decisions]]
 

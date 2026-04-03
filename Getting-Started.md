@@ -1,23 +1,12 @@
 # Getting Started
 
-## Prerequisites
-
-- Go 1.22 or later
-- Git
-
-Optional for Docker deployment:
-- Docker 24+
-- NVIDIA OpenShell (for sandbox deployment)
-
 ## Install
 
 ### From Go module registry
 
 ```bash
-go install github.com/prahari-ai/grdl/cmd/prahari@v0.1.0
+go install github.com/prahari-ai/grdl/cmd/prahari@v0.2.0
 ```
-
-This installs the `prahari` binary into your `$GOPATH/bin`.
 
 ### From source
 
@@ -27,52 +16,34 @@ cd grdl
 make build
 ```
 
-This produces a `prahari` binary in the project root (~6.5MB, statically compiled, no runtime dependencies).
-
-### Verify installation
-
-```bash
-prahari version
-# prahari 0.1.0
-```
+Produces a `prahari` binary (~6.5MB, statically compiled, zero runtime dependencies).
 
 ## Your first governance evaluation
 
-### 1. Pick a template
-
-GRDL ships with three governance templates in `examples/templates/`:
+### 1. Validate a template
 
 ```bash
 prahari validate examples/templates/enterprise-agent-governance.grdl.yaml
 ```
 
-Output:
-```
-✓ Valid GRDL ruleset: Enterprise Agent Governance
-  ID: enterprise-agent-governance-v1
-  Version: 1.0.0
-  Framework: enterprise_policy
-  Rules: 11
-    - primacy.human_approval_required [critical] → runtime
-    - transparency.require_reasoning [high] → runtime
-    - accountability.agent_identity [high] → runtime
-    - safety.budget_cap [critical] → runtime
-    ...
-```
-
-### 2. Compile rules into OpenShell YAML
+### 2. Compile rules — pick your backend
 
 ```bash
-prahari compile examples/templates/enterprise-agent-governance.grdl.yaml --output-dir ./compiled
+# For NVIDIA OpenShell sandboxes
+prahari compile rules.grdl.yaml --backend openshell
+
+# For Docker deployments
+prahari compile rules.grdl.yaml --backend docker
+
+# For any agent, any runtime (standalone HTTP sidecar)
+prahari compile rules.grdl.yaml --backend standalone
 ```
 
-This produces two files:
-- `compiled/openshell-policy.yaml` — merges into any OpenShell sandbox configuration
-- `compiled/cfais-runtime.yaml` — configures the CFAIS sidecar engine
+Each backend produces different infrastructure config, but the CFAIS runtime rules are identical. Same governance, different enforcement layer.
 
 ### 3. Test an action
 
-Create a test action file (`test.json`):
+Create `test.json`:
 
 ```json
 {
@@ -86,49 +57,23 @@ Create a test action file (`test.json`):
 }
 ```
 
-Evaluate it:
-
 ```bash
 prahari evaluate examples/templates/enterprise-agent-governance.grdl.yaml test.json
 ```
 
-Output:
-```json
-{
-  "verdict": "deny",
-  "rule_id": "safety.privilege_escalation_block",
-  "rule_name": "Privilege escalation prevention",
-  "laws_invoked": ["safety", "primacy"],
-  "explanation": "Privilege modifications by agents are prohibited...",
-  "evaluation_time_us": 0.85
-}
-```
+Output: verdict `deny`, rule `safety.privilege_escalation_block`. The agent tried to grant itself permissions — GRDL blocked it in under 1 microsecond.
 
-The agent tried to grant itself permissions. GRDL blocked it in under 1 microsecond.
-
-### 4. Run the sidecar server
+### 4. Run the sidecar
 
 ```bash
 prahari serve examples/templates/enterprise-agent-governance.grdl.yaml --addr :9700
 ```
 
-Test with curl:
-
-```bash
-# Health check
-curl http://localhost:9700/healthz
-
-# Evaluate an action
-curl -X POST http://localhost:9700/evaluate \
-  -H "Content-Type: application/json" \
-  -d '{"action_id":"t1","action_type":"access_control","agent_id":"bot","payload":{"action":"grant_permission","target_is_self":true}}'
-```
-
-The sidecar returns 403 for denied actions, 200 for allowed actions.
+Any agent calls `POST http://localhost:9700/evaluate` before executing each action. Denied actions return HTTP 403 with a full explanation.
 
 ## Next steps
 
+- [[Backends]] — understand the three deployment options
+- [[Agent Integration Guide]] — connect GRDL to Gemma 4, OpenClaw, or your framework
 - [[Writing Custom Rules]] — author your own governance rules
-- [[OpenShell Integration]] — deploy inside NVIDIA OpenShell
-- [[Governance Templates]] — understand what ships out of the box
-- [[GRDL Language Reference]] — full specification of the rule format
+- [[GRDL Language Reference]] — full specification

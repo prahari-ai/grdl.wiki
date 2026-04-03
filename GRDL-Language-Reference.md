@@ -1,95 +1,82 @@
 # GRDL Language Reference
 
-GRDL rulesets are YAML files with a defined schema. This page documents every field.
+Complete specification of the GRDL YAML format.
 
 ## Ruleset (top level)
 
 ```yaml
-id: my-ruleset-v1                      # required, unique identifier
-name: My Governance Rules              # required, human-readable name
-description: Governance for my agents  # optional
-version: "1.0.0"                       # optional, default "1.0.0"
-framework: enterprise_policy           # optional, see frameworks below
-default_enforcement: enforce           # optional, default "enforce"
-default_severity: high                 # optional, default "medium"
-graceful_degradation: allow_with_audit # optional, see degradation policies
-rules:                                 # required, list of Rule objects
+id: my-ruleset-v1
+name: My Governance Rules
+description: Governance for my agents
+version: "1.0.0"
+framework: enterprise_policy    # see framework values below
+default_enforcement: enforce
+default_severity: high
+graceful_degradation: allow_with_audit
+rules:
   - ...
 ```
 
 ### Framework values
 
-The `framework` field documents which governance framework your rules implement. It's metadata — the engine treats all rules identically regardless of framework.
+The `framework` field documents which governance framework your rules implement. Metadata only — the engine treats all rules identically.
 
 | Value | Use case |
 |-------|----------|
-| `enterprise_policy` | Corporate AI governance policies |
+| `enterprise_policy` | Corporate AI governance |
 | `dao_charter` | DAO or cooperative bylaws |
 | `ai_safety` | AI safety frameworks |
 | `eu_ai_act` | EU AI Act compliance |
 | `nist_ai_rmf` | NIST AI Risk Management Framework |
-| `iso_42001` | ISO 42001 AI management system |
-| `india_constitution` | Indian constitutional provisions |
+| `iso_42001` | ISO 42001 AI management |
 | `custom` | Any other governance document |
 
 ### Graceful degradation policies
 
-When the CFAIS engine encounters an error during evaluation:
-
 | Value | Behavior |
 |-------|----------|
-| `allow_with_audit` | Allow the action but log the failure for review (default) |
-| `deny_all` | Block all actions until the engine recovers |
-| `last_known_good` | Use the most recent successful verdict for this action type |
+| `allow_with_audit` | Allow action but log the failure (default) |
+| `deny_all` | Block all actions until engine recovers |
+| `last_known_good` | Use cached verdict for this action type |
 
 ## Rule
 
 ```yaml
-- id: safety.budget_cap                  # required, unique within ruleset
-  name: Budget enforcement               # required, human-readable
-  description: Prevents overspending     # optional
-  version: "1.0.0"                       # optional
-
-  # Governance grounding
-  laws: [SAFETY]                         # optional, list of governance laws
-  policy_refs:                           # optional, link to governance documents
+- id: safety.budget_cap
+  name: Budget enforcement
+  laws: [SAFETY]
+  policy_refs:
     - framework: nist_ai_rmf
       provision_id: "MAP 1.5"
-      description: Risk tolerances defined
-
-  # Scope
-  scope: resource_consumption            # optional, default "*" (all actions)
-
-  # Condition
-  condition:                             # optional, if absent rule always matches
+  scope: resource_consumption
+  condition:
     field: payload.estimated_cost
     operator: gt
     value_source: context.remaining_budget
-
-  # Enforcement
-  severity: critical                     # optional, default "high"
-  enforcement: enforce                   # optional, default "enforce"
-  target: runtime                        # optional, default "runtime"
-
-  # Remedy
-  remedy:                                # optional
+  severity: critical
+  enforcement: enforce
+  target: runtime
+  remedy:
     action: block
     message: Cost exceeds budget
-    alternative: Request a budget increase
     escalation: operator
-    audit_log: true
-
-  # Formal verification
-  formal_proof: "lean4:MLSC.DSIC"        # optional
-
-  # Degradation
-  fallback_rule: safety.default_deny     # optional, rule ID to use on failure
-  timeout_ms: 50                         # optional, default 50
+  timeout_ms: 20
 ```
 
-### Laws
+### Target (compilation destination)
 
-The `laws` field accepts one or more of the Seven Governance Laws:
+Targets are runtime-agnostic — each backend maps them to its own enforcement:
+
+| Target | What it controls | Example |
+|--------|-----------------|---------|
+| `infrastructure` | Filesystem, process, kernel-level protections | Audit log read-only, non-root execution |
+| `network` | Network endpoint control with protocol inspection | API endpoint restrictions |
+| `runtime` | CFAIS sidecar evaluation per request | Budget checks, PII controls, identity |
+| `hybrid` | Both network + runtime | API restriction AND semantic check |
+
+Legacy values `openshell_static` and `openshell_dynamic` are accepted and auto-normalized to `infrastructure` and `network`.
+
+### Laws
 
 | Value | Law |
 |-------|-----|
@@ -101,50 +88,36 @@ The `laws` field accepts one or more of the Seven Governance Laws:
 | `PRIVACY` | Minimum data, consent required |
 | `GRACEFUL_DEGRAD` | Deterministic fallback on failure |
 
-See [[The Seven Governance Laws]] for detailed descriptions.
-
 ### Severity
 
 | Value | Engine behavior |
 |-------|----------------|
 | `critical` | Block action, full audit trail |
 | `high` | Block action, log warning |
-| `medium` | Allow with audit flag, flag for human review |
+| `medium` | Allow with audit flag |
 | `low` | Allow, log for analytics |
-| `advisory` | Log only, no enforcement |
+| `advisory` | Log only |
 
 ### Enforcement
 
-| Value | Engine behavior |
-|-------|----------------|
-| `enforce` | Active blocking — denied actions return 403 |
-| `audit` | Log violations but allow through — returns 200 with audit flag |
-| `shadow` | Evaluate silently, no logging, no blocking — for testing new rules |
-
-### Target (compilation destination)
-
-| Value | Where enforced | When applied |
-|-------|----------------|--------------|
-| `openshell_static` | Filesystem, process, landlock policies | Sandbox creation time (immutable) |
-| `openshell_dynamic` | Network policies with REST inspection | Hot-reloadable at runtime |
-| `runtime` | CFAIS sidecar evaluation | Per agent action |
-| `hybrid` | Both network policy AND sidecar | Per agent action |
+| Value | Behavior |
+|-------|----------|
+| `enforce` | Active blocking (403) |
+| `audit` | Log violations but allow (200 with audit flag) |
+| `shadow` | Evaluate silently — for testing new rules |
 
 ## Conditions
 
-Conditions are deterministic predicates. They never use ML inference.
+Deterministic predicates. Never probabilistic.
 
-### Atomic condition
+### Atomic
 
 ```yaml
 condition:
-  field: payload.amount           # JSONPath into the evaluation context
-  operator: gt                    # comparison operator
-  value: 1000                     # static comparison value
-  value_source: context.limit     # optional: dynamic value resolved at runtime
+  field: payload.amount
+  operator: gt
+  value_source: context.limit
 ```
-
-If both `value` and `value_source` are present, `value_source` takes precedence when it resolves to a non-null value. `value` acts as the fallback.
 
 ### Operators
 
@@ -153,94 +126,62 @@ If both `value` and `value_source` are present, `value_source` takes precedence 
 | `eq` | Equal | any |
 | `ne` | Not equal | any |
 | `gt` | Greater than | numeric |
-| `gte` | Greater than or equal | numeric |
+| `gte` | Greater or equal | numeric |
 | `lt` | Less than | numeric |
-| `lte` | Less than or equal | numeric |
-| `in` | Value is in list | list |
-| `not_in` | Value is not in list | list |
-| `contains` | String contains substring | string |
-| `exists` | Field exists (or not). Set `value: true` to check presence, `value: false` to check absence | boolean |
-| `between` | Value is within range inclusive | list of two numbers `[low, high]` |
+| `lte` | Less or equal | numeric |
+| `in` | Value in list | list |
+| `not_in` | Value not in list | list |
+| `contains` | String contains | string |
+| `exists` | Field exists. `value: true` = must exist, `value: false` = must be absent | boolean |
+| `between` | Within range | `[low, high]` |
 
-### Composite condition
-
-Combine conditions with `all_of` (AND), `any_of` (OR), or `none_of` (NOT):
+### Composite
 
 ```yaml
 condition:
-  logic: all_of
+  logic: all_of          # AND. Also: any_of (OR), none_of (NOT)
   conditions:
     - field: payload.amount
       operator: gt
       value: 10000
-    - field: payload.approved_by_human
+    - field: payload.approved
       operator: eq
       value: false
 ```
 
-Composite conditions nest:
+Composites nest arbitrarily.
 
-```yaml
-condition:
-  logic: any_of
-  conditions:
-    - logic: all_of
-      conditions:
-        - field: payload.type
-          operator: eq
-          value: financial
-        - field: payload.amount
-          operator: gt
-          value: 50000
-    - field: payload.affects_access_control
-      operator: eq
-      value: true
-```
-
-## Field resolution
-
-The `field` path is resolved against the `EvaluationContext`:
+### Field resolution
 
 | Prefix | Source |
 |--------|--------|
-| `payload.X` | Action payload (the agent's request body) |
-| `context.X` | Organizational context (budget, thresholds, config) |
-| `agent_id` | Agent identifier from the evaluation context |
-| `action_type` | Action type from the evaluation context |
-| `http_method` | HTTP method (GET, POST, etc.) |
-| `http_path` | HTTP request path |
-| `target_host` | Destination hostname |
-| `config.X` | Engine configuration (from compiled CFAIS runtime) |
-
-Dotted paths resolve nested maps: `payload.transaction.amount` resolves to `payload["transaction"]["amount"]`.
+| `payload.X` | Action payload |
+| `context.X` | Organizational context (budgets, thresholds) |
+| `agent_id` | Agent identifier |
+| `action_type` | Action type |
+| `http_method` | HTTP method |
+| `config.X` | Engine configuration |
 
 ## Remedy
 
-The `remedy` block defines what happens when a rule violation is detected:
-
 ```yaml
 remedy:
-  action: block            # block, modify, escalate, alert, throttle, log
-  message: "Human-readable explanation of why this was blocked"
-  alternative: "Suggested way to accomplish the goal compliantly"
-  escalation: operator     # operator, review_board, governance_dao
-  audit_log: true          # whether to write to the immutable audit log
+  action: block
+  message: "Why this was blocked"
+  alternative: "How to accomplish it compliantly"
+  escalation: operator
+  audit_log: true
 ```
 
-The `message` and `alternative` fields are returned in the evaluation result, making every denial transparent and actionable (Law 2: Transparency).
+Every denial is transparent and actionable (Law 2).
 
 ## Policy references
-
-Link rules to specific provisions in governance documents:
 
 ```yaml
 policy_refs:
   - framework: eu_ai_act
     provision_id: article_14
-    description: Human oversight requirements for high-risk AI
-    references:
-      - "EU AI Act, Article 14(1)"
-      - "Recital 48"
+    description: Human oversight for high-risk AI
 ```
 
-These are metadata — the engine doesn't interpret them. They provide traceability for auditors and compliance officers.
+Metadata for auditors — the engine doesn't interpret these.
