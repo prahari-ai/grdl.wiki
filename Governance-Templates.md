@@ -22,13 +22,20 @@ Four templates ship in `examples/templates/`. Clone, customize, compile to any b
 
 ## DAO Governance
 
-**File:** `dao-governance.grdl.yaml` | **Rules:** 4 | **Degradation:** `deny_all`
+**File:** `dao-governance.grdl.yaml` | **Rules:** 11 | **Degradation:** `deny_all`
 
 | Rule | Controls |
 |------|----------|
 | `dao.treasury_limit` | Treasury actions above threshold require vote |
 | `dao.quorum_check` | Blocks proposals without quorum |
 | `dao.member_equity` | Caps maximum voting weight |
+| `cfais.ai_vote_inputs_present` | The proportionality bound cannot be checked without both weights, so the vote is rejected rather than counted unchecked. |
+| `cfais.ai_vote_transparency` | Every AI governance action must produce its reasoning chain, data inputs and decision criteria. |
+| `cfais.ai_layer_restriction` | AI agents may participate in L0 (general members) with bounded weight. Participation in L1-L3 requires explicit multi-layer approval. |
+| `cfais.ai_proportionality` | w_AI(a) <= alpha * w_human(s_a). Rejects any AI vote whose weight exceeds alpha times the human-equivalent weight for the same stake. |
+| `cfais.reversibility_flag_required` | Execution must declare whether AI votes were decisive. |
+| `cfais.reversibility_hold` | A decision in which AI votes were decisive is not executed until the reversibility window has passed, so humans can still trigger a re-vote. |
+| `cfais.revote_eligibility` | Members may trigger a re-vote on a decision where AI votes were decisive, within the window, requested by a human, with no AI participants. |
 | `static.non_root` | Non-root execution |
 
 ## AI Safety

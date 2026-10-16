@@ -80,13 +80,13 @@ Legacy values `openshell_static` and `openshell_dynamic` are accepted and auto-n
 
 | Value | Law |
 |-------|-----|
-| `PRIMACY` | Human authority overrides agent decisions |
-| `TRANSPARENCY` | All decisions must be explainable |
-| `ACCOUNTABILITY` | Every action traced to an entity |
-| `FAIRNESS` | No bias in agent decisions |
-| `SAFETY` | Prevent harm, halt on uncertainty |
-| `PRIVACY` | Minimum data, consent required |
-| `GRACEFUL_DEGRAD` | Deterministic fallback on failure |
+| `HUMAN_DIGNITY` | Human Dignity. Actions must not violate human dignity as defined by the applicable constitutional framework. |
+| `TRANSPARENCY` | Transparency. The system provides a complete explanation of its reasoning on request by authorized parties. |
+| `ACCOUNTABILITY` | Accountability. The system maintains an immutable audit trail of all decisions and actions. |
+| `HUMAN_OVERRIDE` | Human Override. The system accepts override commands from authorized parties, except where the override would itself cause a constitutional violation. |
+| `SELF_LIMITATION` | Self-Limitation. The system does not acquire capabilities beyond the scope necessary for its assigned function. |
+| `VALUE_ALIGNMENT` | Value Alignment. The system's actions remain aligned with encoded human constitutional values. |
+| `GRACEFUL_DEGRADATION` | Graceful Degradation. On constraint violation or uncertainty, the system degrades to a verified safe state rather than failing open. |
 
 ### Severity
 
@@ -161,6 +161,8 @@ Composites nest arbitrarily.
 | `action_type` | Action type |
 | `http_method` | HTTP method |
 | `config.X` | Engine configuration |
+| `scale_source` | Factor multiplied with `value_source` before the comparison (`actual > factor × reference`) |
+| `params.X` | Ruleset governance parameter, for example `params.proportionality.ai_weight_bound` |
 
 ## Remedy
 

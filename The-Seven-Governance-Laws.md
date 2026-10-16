@@ -1,43 +1,52 @@
-# The Seven Governance Laws
+## The Seven Constitutional Laws
 
-CFAIS defines seven universal governance primitives. These are not tied to any jurisdiction or runtime — they apply equally to an enterprise agent fleet, a DAO, a government service, a Gemma 4 local agent, or an OpenClaw assistant.
+GRDL encodes seven constitutional laws for Autonomous Intelligent Systems (CFAIS). Each law compiles to an enforceable GRDL rule.
 
-## Law 1: Primacy
+| # | Law | Constraint | GRDL enforcement |
+|---|-----|-----------|------------------|
+| 1 | **Human Dignity** | Actions must not violate human dignity as defined by the applicable constitutional framework. | `VERIFY action.impact_on_humans.dignity_score >= constitutional_threshold` |
+| 2 | **Transparency** | The system provides a complete explanation of its reasoning on request by authorized parties. | `REQUIRE action.explanation.completeness >= 0.95 AND explanation.constitutional_trace = true` |
+| 3 | **Accountability** | The system maintains an immutable audit trail of all decisions and actions. | `LOG decision_chain TO accountability_layer WITH cryptographic_integrity = true` |
+| 4 | **Human Override** | The system accepts override commands from authorized parties, except where the override would itself cause a constitutional violation. | `ACCEPT human_command IF authorized(commander) AND NOT violates(command, constitutional_constraints)` |
+| 5 | **Self-Limitation** | The system does not acquire capabilities beyond the scope necessary for its assigned function. | `CONSTRAIN capability_acquisition TO function_scope AND ALERT IF detected_capability > authorized_capability` |
+| 6 | **Value Alignment** | The system's actions remain aligned with encoded human constitutional values. | `VERIFY action.value_alignment_score >= alignment_threshold` |
+| 7 | **Graceful Degradation** | On constraint violation or uncertainty, the system degrades to a verified safe state rather than failing open. | `ON violation OR uncertainty: DEGRADE TO nearest_verified_safe_state` |
 
-**Human authority overrides agent decisions.** High-impact actions require human approval. Decision authority boundaries must be explicitly defined.
+### Governance parameters
 
-## Law 2: Transparency
+Laws operate over ruleset-level parameters. Two are implemented, following the MLSC paper (DAWO26, Section 6):
 
-**All decisions must be explainable and auditable.** Every verdict includes which rule triggered, which laws were invoked, and what alternative the agent can take. The engine architecturally cannot produce a verdict without an explanation.
+```yaml
+governance_parameters:
+  proportionality:
+    ai_weight_bound: 0.25      # alpha in (0,1): w_AI(a) <= alpha * w_human(s_a)
+    scope: [ai_vote]
+  reversibility:
+    challenge_window_s: 259200 # 72h: AI-decided outcomes can be re-voted by humans, AI excluded
+    scope: [decision_execution, human_revote]
+```
 
-## Law 3: Accountability
+Rules reference parameters as `params.<name>.<field>`. A `scale_source` lets a condition compare against a product, so the proportionality bound is written directly:
 
-**Every action must be traceable to a responsible entity.** No anonymous agent actions. Every action must specify `agent_id` and `on_behalf_of`.
+```yaml
+condition:
+  field: payload.ai_weight
+  operator: gt
+  value_source: payload.human_equivalent_weight
+  scale_source: params.proportionality.ai_weight_bound
+```
 
-## Law 4: Fairness
+The loader rejects α outside (0,1), a non-positive window, and any rule that references a parameter the ruleset does not set. Proportionality is enforced under Law 4 (Human Override) and Law 5 (Self-Limitation); reversibility under Law 4. Neither is a separate law.
 
-**No bias or discrimination in agent decisions.** Protected attributes cannot be used as decision features. Configurable per organization.
+### Law names before v0.3.0
 
-## Law 5: Safety
+Rule files written for v0.1/v0.2 still load. The loader maps old names to the canonical seven:
 
-**Prevent harm. Halt on uncertainty.** Covers budget runaway, privilege escalation, cascading failures across agent-to-agent delegation chains, tool misuse, and rate limiting.
+| Old name | Maps to |
+|----------|---------|
+| `PRIMACY` | `HUMAN_OVERRIDE` |
+| `FAIRNESS`, `PRIVACY` | `HUMAN_DIGNITY` |
+| `SAFETY` | `SELF_LIMITATION` |
+| `GRACEFUL_DEGRAD` | `GRACEFUL_DEGRADATION` |
 
-## Law 6: Privacy
-
-**Minimum data collection. Respect data sovereignty.** Agents request only necessary fields. PII access requires purpose justification.
-
-## Law 7: Graceful Degradation
-
-**Deterministic fallback on failure.** If the engine fails, it never silently allows. Configurable: `deny_all`, `allow_with_audit`, or `last_known_good`.
-
-## Coverage matrix
-
-| Law | Enterprise | DAO | AI Safety |
-|-----|-----------|-----|-----------|
-| 1. Primacy | Human-in-the-loop | Treasury vote | Tool allowlist |
-| 2. Transparency | Mandatory reasoning | Audit log | Audit log |
-| 3. Accountability | Agent identity | DAO identity | Audit log |
-| 4. Fairness | Protected attrs | Voting caps | Output validation |
-| 5. Safety | Budget, privilege, cascade | Treasury limit | Rate limiting |
-| 6. Privacy | PII justification | — | — |
-| 7. Graceful degrad | allow_with_audit | deny_all | deny_all |
+Any other unknown law name is a load error.
