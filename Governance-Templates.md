@@ -1,6 +1,6 @@
 # Governance Templates
 
-Three templates ship in `examples/templates/`. Clone, customize, compile to any backend.
+Four templates ship in `examples/templates/`. Clone, customize, compile to any backend.
 
 ## Enterprise Agent Governance
 
@@ -41,6 +41,33 @@ Three templates ship in `examples/templates/`. Clone, customize, compile to any 
 | `safety.tool_call_allowlist` | Blocks unauthorized tools |
 | `safety.rate_limit` | Throttles action rate |
 | `static.non_root` | Non-root execution |
+
+## Agentic Payments
+
+**File:** `agentic-payments.grdl.yaml` | **Rules:** 16 (15 runtime + 1 infrastructure) | **Degradation:** `deny_all`
+
+Governs AI agents that pay autonomously; control sits at three checkpoints (the funding setup, the destination, and the spend pattern) because per-transaction human review isn't possible at micropayment speed.
+
+| Checkpoint | Rule |
+|------------|------|
+| 0 — fail closed on missing config | `graceful.payment_policy_loaded` |
+| 0 — fail closed on missing config | `graceful.velocity_counters_present` |
+| 1 — who deployed and funded the agent | `accountability.deployer_identity` |
+| 1 — who deployed and funded the agent | `transparency.payment_purpose` |
+| 2 — where the money is going | `safety.asset_allowlist` |
+| 2 — where the money is going | `safety.network_allowlist` |
+| 2 — where the money is going | `safety.counterparty_allowlist` |
+| 3 — how much, and how fast | `safety.per_payment_cap` |
+| 3 — how much, and how fast | `safety.wallet_budget` |
+| 3 — how much, and how fast | `safety.velocity_count` |
+| 3 — how much, and how fast | `safety.velocity_value` |
+| 3 — how much, and how fast | `primacy.human_approval_threshold` |
+| 3 — how much, and how fast | `safety.first_payment_to_counterparty` |
+| Funding events (the reviewable human decision) | `accountability.funding_authorized` |
+| Funding events (the reviewable human decision) | `safety.funding_cap` |
+| Infrastructure (not a checkpoint) | `static.non_root` |
+
+The caller must supply `payload.payments_in_window` and `payload.spend_in_window` because the engine is stateless. Payments are blocked if those counters are missing.
 
 ## Creating your own
 
